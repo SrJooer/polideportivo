@@ -261,7 +261,8 @@ main > section, main > .toolbar, main > .card { margin-bottom: 24px; }
 .who strong { display: block; font-weight: 600; color: var(--ink); line-height: 1.25; white-space: nowrap; }
 .what { display: flex; align-items: center; gap: 10px; }
 .what__ic { color: var(--blue); }
-.career { max-width: 190px; font-size: 13.5px; line-height: 1.35; }
+.career { max-width: 230px; font-size: 13.5px; line-height: 1.35; }
+.career span { display: block; min-width: 190px; }
 .na { color: #a3aac2; }
 .actions div { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .is-muted { opacity: 0.55; }

@@ -19,11 +19,33 @@
     equipo:     { label: 'Equipo y mobiliario', icon: 'box' }
   };
 
+  /* Programas de grado según unitec.edu/estudios/programas-de-grado (consultado el 2026-12-08) */
   PD.CAREERS = [
-    'Administración de Empresas', 'Arquitectura', 'Comunicación Audiovisual y Publicitaria',
-    'Contaduría Pública y Finanzas', 'Derecho', 'Ingeniería Civil', 'Ingeniería en Sistemas',
-    'Ingeniería en Telecomunicaciones y Redes', 'Ingeniería Industrial y de Sistemas',
-    'Ingeniería Mecatrónica', 'Mercadotecnia', 'Medicina', 'Odontología', 'Psicología'
+    'Arquitectura',
+    'Comunicación Estratégica y Audiovisual',
+    'Ingeniería Civil',
+    'Ingeniería en Biomédica',
+    'Ingeniería en Ciencia de Datos e Inteligencia Artificial',
+    'Ingeniería en Energía',
+    'Ingeniería en Mecatrónica',
+    'Ingeniería en Sistemas Computacionales',
+    'Ingeniería en Telecomunicaciones y Redes',
+    'Ingeniería Industrial y de Sistemas',
+    'Licenciatura en Administración Industrial e Inteligencia de Negocios',
+    'Licenciatura en Administración Industrial y Emprendimiento',
+    'Licenciatura en Administración Industrial y Operaciones',
+    'Licenciatura en Animación Digital y Diseño Interactivo',
+    'Licenciatura en Cirugía Dental',
+    'Licenciatura en Derecho',
+    'Licenciatura en Diseño de Moda y Dirección Creativa',
+    'Licenciatura en Diseño Gráfico',
+    'Licenciatura en Finanzas y Economía',
+    'Licenciatura en Gastronomía',
+    'Licenciatura en Mercadotecnia y Negocios Internacionales',
+    'Licenciatura en Nutrición',
+    'Licenciatura en Psicología',
+    'Licenciatura en Relaciones Internacionales',
+    'Medicina y Cirugía'
   ];
 
   /* Reglas de validación (ajustables) */

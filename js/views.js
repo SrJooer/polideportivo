@@ -345,7 +345,7 @@
           '<td>' + PD.roleChip(u.role) + '</td>' +
           '<td class="mono">' + (u.account ? esc(u.account) : dash) + '</td>' +
           '<td>' + (u.email ? esc(u.email) : '<span class="na">No aplica</span>') + '</td>' +
-          '<td class="career">' + (u.career ? esc(u.career) : dash) + '</td>' +
+          '<td class="career">' + (u.career ? '<span>' + esc(u.career) + '</span>' : dash) + '</td>' +
           '<td class="num">' + loansCell + '</td>' +
           '<td>' + (u.active ? '<span class="chip chip--ok"><i class="dot"></i>Activo</span>' : '<span class="chip chip--muted"><i class="dot"></i>Inactivo</span>') + '</td>' +
           '<td class="actions"><div><button type="button" class="icon-btn" data-action="user:edit" data-id="' + u.id + '" aria-label="Editar a ' + esc(u.name) + '">' + icon('edit', 17) + '</button>' +
@@ -709,7 +709,9 @@
     var roles = Object.keys(PD.ROLES).map(function (r) {
       return '<label class="seg__opt"><input type="radio" name="role" value="' + r + '"' + (data.role === r ? ' checked' : '') + '><span>' + PD.ROLES[r].label + '</span></label>';
     }).join('');
-    var careerOpts = '<option value="">Selecciona una carrera</option>' + PD.CAREERS.map(function (c) {
+    // Quien tenga una carrera que ya no está en la lista la conserva al editar
+    var careers = data.career && PD.CAREERS.indexOf(data.career) === -1 ? [data.career].concat(PD.CAREERS) : PD.CAREERS;
+    var careerOpts = '<option value="">Selecciona una carrera</option>' + careers.map(function (c) {
       return '<option' + (data.career === c ? ' selected' : '') + '>' + esc(c) + '</option>';
     }).join('');
 
