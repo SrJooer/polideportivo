@@ -35,10 +35,14 @@
   }
 
   var running = false; // solo se dibuja con una sesión de administrador abierta
+  var drawn = null;    // versión de los datos que está en pantalla
+  var countdown = false; // toca refrescar las cuentas regresivas
 
   /* enter: animación de entrada de la vista · charts: animar solo los gráficos */
   function render(enter, charts) {
     if (!running) return;
+    drawn = PD.store.version();
+    countdown = false;
     var route = current(), view = PD.views[route];
     main.className = 'view' + (enter ? ' view--enter' : ' view--still');
     main.innerHTML = view.render();
@@ -99,23 +103,49 @@
     rt = setTimeout(function () { PD.views.fill(false); }, 160);
   });
 
-  function editing() {
-    if (PD.modal.isOpen()) return true;
+  /* Dibuja lo pendiente sin estorbar a quien está escribiendo: si no se puede
+     ahora, se hace al cerrar la ventana o al salir del campo */
+  function show() {
+    if (!running || PD.modal.isOpen()) return;
+    if (!countdown && drawn === PD.store.version()) return;
     var a = document.activeElement;
-    return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
+      if (a.hasAttribute('data-search')) PD.views.results();
+      return;
+    }
+    var table = main.querySelector('.table-wrap'), left = table ? table.scrollLeft : 0;
+    render(false, false);
+    table = main.querySelector('.table-wrap');
+    if (table) table.scrollLeft = left;
+  }
+  document.getElementById('modal').addEventListener('close', function () { setTimeout(show, 0); });
+  // Con margen: el toque que sacó el cursor del campo debe llegar antes de redibujar
+  document.addEventListener('focusout', function () { setTimeout(show, 300); });
+
+  function pull() {
+    return PD.store.sync().catch(function () { /* el pie de página ya avisa */ });
   }
 
-  /* Cada 30 s (y al volver a la pestaña): trae cambios hechos desde otros
-     equipos y refresca la cuenta regresiva si nadie está editando */
+  /* Aviso en vivo de un cambio (varios seguidos se atienden una sola vez) */
+  var liveTimer;
+  function onLive() {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(function () { if (running) pull().then(show); }, 250);
+  }
+
+  /* Respaldo cada 30 s y al volver a la pestaña, por si se cortó la conexión en
+     vivo; además refresca las cuentas regresivas */
   function tick() {
     if (!running || document.hidden) return;
-    PD.store.sync().catch(function () { /* el pie de página ya avisa */ }).then(function (changed) {
-      // Redibujar toda la vista solo si hay datos nuevos o cuentas regresivas en marcha
-      if ((changed || PD.store.openLoans().length) && !editing()) render(false, false);
+    pull().then(function () {
+      if (PD.store.openLoans().length) countdown = true;
+      show();
     });
   }
   setInterval(tick, 30000);
   document.addEventListener('visibilitychange', tick);
+  window.addEventListener('online', tick);
+  window.addEventListener('pageshow', tick);
 
   /* Estado de la conexión en el pie de página */
   PD.store.onStatus(function () {
@@ -128,15 +158,17 @@
   });
 
   PD.app = {
-    start: function (email) {
+    start: function (email, token) {
       running = true;
       document.body.classList.remove('is-locked');
       document.getElementById('account').textContent = email || '';
       if (!location.hash) history.replaceState(null, '', '#/resumen');
       render(true);
+      PD.store.watch(token, onLive);
     },
     stop: function () {
       running = false;
+      PD.store.unwatch();
       document.body.classList.add('is-locked');
       closeNav();
       PD.modal.close();

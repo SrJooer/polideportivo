@@ -21,6 +21,31 @@
 
   S.connect = function (client) { db = client; S.reset(); };
 
+  /* ---------- Avisos en vivo ----------
+     Cada cambio en la base avanza la fila de sync_state; Supabase Realtime
+     la envía a los paneles abiertos (solo a quien tiene permiso de leerla).
+     Se activa con supabase/06_tiempo_real.sql. */
+  var channel = null, watching = 0;
+  S.watch = function (token, onChange) {
+    S.unwatch();
+    if (!db || !db.channel) return;
+    var mine = ++watching;
+    // El token va antes de suscribirse: sin él la base no envía ningún aviso
+    var auth = token && db.realtime ? db.realtime.setAuth(token) : null;
+    Promise.resolve(auth).then(function () {
+      if (mine !== watching) return;
+      channel = db.channel('cambios')
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'sync_state' }, onChange)
+        // Al conectar o reconectar se revisa lo que pudo cambiar mientras tanto
+        .subscribe(function (status) { if (status === 'SUBSCRIBED') onChange(); });
+    }).catch(noop);   // sin avisos en vivo queda la revisión periódica
+  };
+  S.unwatch = function () {
+    watching += 1;
+    if (channel) db.removeChannel(channel);
+    channel = null;
+  };
+
   S.reset = function () {
     generation += 1;
     state = { items: [], users: [], loans: [] };
@@ -176,6 +201,7 @@
 
   /* ---------- Lecturas ---------- */
   S.get = function () { return state; };
+  S.version = function () { return version; };   // cambia cuando llegan datos nuevos
   S.item = function (id) { return maps.items[id] || null; };
   S.user = function (id) { return maps.users[id] || null; };
   S.loan = function (id) { return maps.loans[id] || null; };

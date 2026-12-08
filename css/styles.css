@@ -155,6 +155,7 @@ main > section, main > .toolbar, main > .card { margin-bottom: 24px; }
 .meter--warn span { background: #e29a1c; }
 .meter--bad span { background: var(--bad); }
 @keyframes scaleX { from { transform: scaleX(0); } }
+.view--still .meter span { animation: none; }   /* sin parpadeo al llegar datos nuevos */
 
 /* ---------- Resumen: columnas y listas ---------- */
 .split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; align-items: start; }

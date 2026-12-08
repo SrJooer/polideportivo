@@ -5,6 +5,7 @@
   var gate = document.getElementById('gate');
   var client = null;
   var user = null;   // usuario de la sesión actual
+  var token = null;  // para los avisos en vivo
   var seen;          // id de la última sesión atendida (undefined: ninguna todavía)
 
   var arrow = '<span class="btn__ic">' + PD.icon('arrow', 16) + '</span>';
@@ -100,12 +101,13 @@
         if (id !== seen) return;
         if (err) return retryable(err);
         gate.innerHTML = '';
-        PD.app.start(accountName(user.email));
+        PD.app.start(accountName(user.email), token);
       });
     }).then(null, retryable);
   }
 
   function handle(session) {
+    token = session ? session.access_token : null;
     var id = session ? session.user.id : null;
     if (id === seen) return;   // renovación del token u otro aviso de la misma sesión
     seen = id;

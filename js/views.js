@@ -504,7 +504,8 @@
     prestamos:    { title: 'Préstamos',    render: viewPrestamos },
     usuarios:     { title: 'Usuarios',     render: viewUsuarios },
     estadisticas: { title: 'Estadísticas', render: viewEstadisticas },
-    fill: fillSlots
+    fill: fillSlots,
+    results: refreshResults   // solo la lista, sin tocar el buscador
   };
 
   function refreshResults() {
