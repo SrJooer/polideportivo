@@ -15,7 +15,8 @@
     raquetas:   { label: 'Raquetas y paletas', icon: 'racket' },
     fitness:    { label: 'Fitness',            icon: 'dumbbell' },
     accesorios: { label: 'Accesorios',         icon: 'cone' },
-    juegos:     { label: 'Juegos de mesa',     icon: 'dice' }
+    juegos:     { label: 'Juegos de mesa',     icon: 'dice' },
+    equipo:     { label: 'Equipo y mobiliario', icon: 'box' }
   };
 
   PD.CAREERS = [
@@ -28,6 +29,11 @@
   /* Reglas de validación (ajustables) */
   PD.EMAIL_DOMAIN = 'unitec.edu';
   PD.ACCOUNT_RE = /^\d{8}$/;
+  /* Teléfono: dígitos, espacios y guiones, con + opcional (entre 8 y 15 dígitos) */
+  PD.isPhone = function (v) {
+    var n = v.replace(/\D/g, '').length;
+    return /^\+?[0-9][0-9 -]*$/.test(v) && v.length <= 20 && n >= 8 && n <= 15;
+  };
   PD.DURATION_PRESETS = [30, 60, 120, 180];
   PD.PAGE_SIZE = 12;
 })();

@@ -132,7 +132,7 @@
       '</aside></section>';
 
     h += '<section class="kpis">' +
-      kpi(1, 'Disponibilidad', usable ? '<span data-count="' + pctAvail + '">' + pctAvail + '</span><small>%</small>' : '—', usable ? avail + ' de ' + usable + ' unidades listas' : 'Sin artículos registrados', usable ? '<div class="meter"><span style="width:' + pctAvail + '%"></span></div>' : '') +
+      kpi(1, 'Disponibilidad', usable ? '<span data-count="' + pctAvail + '">' + pctAvail + '</span><small>%</small>' : '—', usable ? avail + ' de ' + usable + ' unidades listas' : s.items.length ? 'Sin unidades registradas' : 'Sin artículos registrados',usable ? '<div class="meter"><span style="width:' + pctAvail + '%"></span></div>' : '') +
       kpi(2, 'Préstamos hoy', '<span data-count="' + today + '">' + today + '</span>', yday + ' ayer') +
       kpi(3, 'Usuarios activos', '<span data-count="' + activeUsers + '">' + activeUsers + '</span>', students + ' estudiantes') +
       kpi(4, 'Con poco stock', '<span data-count="' + lowItems.length + '">' + lowItems.length + '</span>', 'de ' + s.items.length + ' artículos', '', lowItems.length ? 'kpi--warn' : '') +
@@ -150,7 +150,7 @@
       var its = s.items.filter(function (i) { return i.category === c; });
       var u = sum(its, function (i) { return stock[i.id].usable; }), a = sum(its, function (i) { return stock[i.id].available; });
       var p = u ? Math.round((a / u) * 100) : 0;
-      return '<li><span class="cat__ic">' + icon(PD.CATEGORIES[c].icon, 18) + '</span><div class="cat__main"><div class="cat__row"><strong>' + esc(PD.CATEGORIES[c].label) + '</strong><span>' + (u ? a + ' / ' + u : 'Sin artículos') + '</span></div>' +
+      return '<li><span class="cat__ic">' + icon(PD.CATEGORIES[c].icon, 18) + '</span><div class="cat__main"><div class="cat__row"><strong>' + esc(PD.CATEGORIES[c].label) + '</strong><span>' + (u ? a + ' / ' + u : !its.length ? 'Sin artículos' : its.every(function (i) { return !i.total; }) ? 'Cantidad pendiente' : 'Sin unidades') + '</span></div>' +
         '<div class="meter meter--sm' + (u && p <= 25 ? ' meter--warn' : '') + '"><span style="width:' + p + '%"></span></div></div></li>';
     }).join('');
 
@@ -197,13 +197,14 @@
     var usable = sum(s.items, function (i) { return stock[i.id].usable; });
     var lent = sum(s.items, function (i) { return stock[i.id].lent; });
     var oos = sum(s.items, function (i) { return i.outOfService; });
+    var pending = s.items.filter(function (i) { return !i.total; }).length;
 
     var chips = ['all'].concat(Object.keys(PD.CATEGORIES)).map(function (c) {
       var label = c === 'all' ? 'Todos' : PD.CATEGORIES[c].label;
       return '<button type="button" class="filter' + (ui.inv.cat === c ? ' is-on' : '') + '" data-action="inv:cat" data-value="' + c + '" aria-pressed="' + (ui.inv.cat === c) + '">' + esc(label) + '<b>' + counts[c] + '</b></button>';
     }).join('');
 
-    return pageHead('Inventario', 'Material deportivo', s.items.length ? usable + ' unidades utilizables · ' + lent + ' prestadas ahora · ' + oos + ' fuera de servicio' : 'Aún no hay artículos registrados.',
+    return pageHead('Inventario', 'Material y equipo', s.items.length ? usable + ' unidades utilizables · ' + lent + ' prestadas ahora · ' + oos + ' fuera de servicio' + (pending ? ' · ' + pending + ' con cantidad pendiente' : '') : 'Aún no hay artículos registrados.',
       '<button type="button" class="btn btn--primary" data-action="item:new">Agregar artículo ' + arrow() + '</button>') +
       '<div class="toolbar reveal" style="--i:1"><div class="filters" role="group" aria-label="Filtrar por categoría">' + chips + '</div>' +
       searchBox('inv', 'Buscar artículo o código', ui.inv.q) + '</div>' +
@@ -223,20 +224,22 @@
     if (!s.items.length) return emptyState('box', 'El inventario está vacío', 'Agrega balones, raquetas y demás material para poder prestarlo.', '<button type="button" class="btn btn--primary" data-action="item:new">Agregar artículo ' + arrow() + '</button>');
     if (!list.length) return emptyState('search', 'Sin resultados', 'Prueba con otra categoría o con otro término de búsqueda.');
     return '<div class="grid-items">' + list.map(function (it, i) {
-      var st = stock[it.id], lv = stockLevel(st);
+      var tbd = !it.total; // cantidad aún sin registrar
+      var st = stock[it.id], lv = tbd ? 'tbd' : stockLevel(st);
       var pct = st.usable ? Math.round((st.available / st.usable) * 100) : 0;
-      var badge = lv === 'out' ? '<span class="chip chip--bad"><i class="dot"></i>Agotado</span>' : lv === 'low' ? '<span class="chip chip--warn"><i class="dot"></i>Pocas unidades</span>' : '<span class="chip chip--ok"><i class="dot"></i>Disponible</span>';
+      var badge = tbd ? '<span class="chip chip--muted"><i class="dot"></i>Pendiente</span>' : lv === 'out' ? '<span class="chip chip--bad"><i class="dot"></i>Agotado</span>' : lv === 'low' ? '<span class="chip chip--warn"><i class="dot"></i>Pocas unidades</span>' : '<span class="chip chip--ok"><i class="dot"></i>Disponible</span>';
       return '<article class="item" style="--i:' + Math.min(i, 14) + '">' +
         '<div class="item__top"><span class="item__ic">' + catIcon(it, 24) + '</span>' +
         '<div class="item__tools"><button type="button" class="icon-btn" data-action="item:edit" data-id="' + it.id + '" aria-label="Editar ' + esc(it.name) + '">' + icon('edit', 17) + '</button>' +
         '<button type="button" class="icon-btn icon-btn--danger" data-action="item:delete" data-id="' + it.id + '" aria-label="Eliminar ' + esc(it.name) + '">' + icon('trash', 17) + '</button></div></div>' +
         '<h3>' + esc(it.name) + '</h3>' +
         '<p class="item__meta">' + esc(it.code) + ' · ' + esc(PD.CATEGORIES[it.category].label) + '</p>' +
-        '<div class="item__stock"><strong>' + st.available + '</strong><span>de ' + st.usable + ' disponibles</span></div>' +
+        '<div class="item__stock"><strong>' + (tbd ? '—' : st.available) + '</strong><span>' + (tbd ? 'sin cantidad registrada' : 'de ' + st.usable + ' ' + PD.plural(st.usable, 'disponible', 'disponibles')) + '</span></div>' +
         '<div class="meter' + (lv === 'out' ? ' meter--bad' : lv === 'low' ? ' meter--warn' : '') + '"><span style="width:' + pct + '%"></span></div>' +
-        '<p class="item__detail">' + st.lent + ' prestadas' + (it.outOfService ? ' · ' + it.outOfService + ' fuera de servicio' : '') + '</p>' +
+        '<p class="item__detail">' + (tbd ? 'No se puede prestar todavía' : st.lent + ' prestadas' + (it.outOfService ? ' · ' + it.outOfService + ' fuera de servicio' : '')) + '</p>' +
         '<div class="item__foot">' + badge +
-        (st.available > 0 ? '<button type="button" class="link-btn" data-action="loan:new" data-item="' + it.id + '">Prestar ' + arrow() + '</button>' : '') + '</div></article>';
+        (tbd ? '<button type="button" class="link-btn" data-action="item:edit" data-id="' + it.id + '">Completar ' + arrow() + '</button>'
+          : st.available > 0 ? '<button type="button" class="link-btn" data-action="loan:new" data-item="' + it.id + '">Prestar ' + arrow() + '</button>' : '') + '</div></article>';
     }).join('') + '</div>';
   }
 
@@ -264,7 +267,7 @@
       var st = S.status(l, now);
       if (ui.loans.status !== 'all' && st !== ui.loans.status) return false;
       var u = S.user(l.userId), it = S.item(l.itemId);
-      return matches(ui.loans.q, [u.name, u.account || '', u.email || '', it.name, l.id]);
+      return matches(ui.loans.q, [u.name, u.account || '', u.email || '', u.phone || '', it.name, l.id]);
     });
     // Activos y vencidos primero por hora de devolución; devueltos del más reciente al más antiguo
     list.sort(function (a, b) {
@@ -311,7 +314,7 @@
     return pageHead('Usuarios', 'Usuarios registrados', s.users.length ? s.users.length + ' ' + PD.plural(s.users.length, 'persona registrada', 'personas registradas') : 'Aún no hay usuarios registrados.',
       '<button type="button" class="btn btn--primary" data-action="user:new">Nuevo usuario ' + arrow() + '</button>') +
       '<div class="toolbar reveal" style="--i:1"><div class="filters" role="group" aria-label="Filtrar por rol">' + chips + '</div>' +
-      searchBox('users', 'Buscar nombre o cuenta', ui.users.q) + '</div>' +
+      searchBox('users', 'Buscar nombre, cuenta o teléfono', ui.users.q) + '</div>' +
       '<div id="results" data-view="users" class="card card--flush reveal" style="--i:2">' + userResults() + '</div>';
   }
 
@@ -324,7 +327,7 @@
       if (!l.returnedAt) { x.open++; if (l.dueAt < now) x.over++; }
     });
     var list = s.users.filter(function (u) {
-      return (ui.users.role === 'all' || u.role === ui.users.role) && matches(ui.users.q, [u.name, u.account || '', u.email || '', u.career || '', PD.ROLES[u.role].label]);
+      return (ui.users.role === 'all' || u.role === ui.users.role) && matches(ui.users.q, [u.name, u.account || '', u.email || '', u.phone || '', u.career || '', PD.ROLES[u.role].label]);
     }).sort(function (a, b) { return a.name.localeCompare(b.name, 'es'); });
     var pages = Math.max(1, Math.ceil(list.length / PD.PAGE_SIZE));
     ui.users.page = Math.min(Math.max(1, ui.users.page), pages);
@@ -338,7 +341,7 @@
         var x = stats[u.id] || { total: 0, open: 0, over: 0 };
         var loansCell = '<b>' + x.total + '</b>' + (x.open ? '<small class="sub' + (x.over ? ' is-bad' : '') + '">' + x.open + ' ' + PD.plural(x.open, 'activo', 'activos') + (x.over ? ' · ' + x.over + ' vencido' + (x.over > 1 ? 's' : '') : '') + '</small>' : '');
         return '<tr class="' + (u.active ? '' : 'is-muted') + '">' +
-          '<td><div class="who">' + avatar(u) + '<div><strong>' + esc(u.name) + '</strong></div></div></td>' +
+          '<td><div class="who">' + avatar(u) + '<div><strong>' + esc(u.name) + '</strong>' + (u.phone ? '<small>' + esc(u.phone) + '</small>' : '') + '</div></div></td>' +
           '<td>' + PD.roleChip(u.role) + '</td>' +
           '<td class="mono">' + (u.account ? esc(u.account) : dash) + '</td>' +
           '<td>' + (u.email ? esc(u.email) : '<span class="na">No aplica</span>') + '</td>' +
@@ -574,7 +577,7 @@
       if (!its.length) return '';
       return '<optgroup label="' + esc(PD.CATEGORIES[cat].label) + '">' + its.map(function (i) {
         var a = stock[i.id].available;
-        return '<option value="' + i.id + '"' + (i.id === itemId ? ' selected' : '') + (a === 0 ? ' disabled' : '') + '>' + esc(i.name) + ' — ' + a + ' disp.</option>';
+        return '<option value="' + i.id + '"' + (i.id === itemId ? ' selected' : '') + (a === 0 ? ' disabled' : '') + '>' + esc(i.name) + ' — ' + (i.total ? a + ' disp.' : 'cantidad pendiente') + '</option>';
       }).join('') + '</optgroup>';
     }).join('');
 
@@ -624,7 +627,7 @@
             picker.innerHTML = '<label class="search search--block">' + icon('search', 18) + '<input id="uq" type="search" placeholder="Buscar por nombre, cuenta o correo" autocomplete="off"></label><ul class="results" id="uresults"></ul>';
             var q = $('#uq', picker), list = $('#uresults', picker);
             var update = function () {
-              var found = S.get().users.filter(function (u) { return u.active && matches(q.value, [u.name, u.account || '', u.email || '']); }).slice(0, 5);
+              var found = S.get().users.filter(function (u) { return u.active && matches(q.value, [u.name, u.account || '', u.email || '', u.phone || '']); }).slice(0, 5);
               list.innerHTML = found.length ? found.map(function (u) {
                 return '<li><button type="button" data-uid="' + u.id + '">' + avatar(u) + '<span><strong>' + esc(u.name) + '</strong><small>' + esc(userSub(u)) + '</small></span>' + PD.roleChip(u.role) + '</button></li>';
               }).join('') : '<li class="results__none">Sin coincidencias. Puedes crear al usuario desde la pestaña Usuarios.</li>';
@@ -718,6 +721,7 @@
       '<div class="field" data-field="account" data-roles="estudiante"><label for="u-acct">Número de cuenta</label><input id="u-acct" name="account" type="text" inputmode="numeric" maxlength="8" value="' + esc(data.account || '') + '" placeholder="8 dígitos"><p class="err" data-err="account" hidden></p></div>' +
       '<div class="field" data-field="email" data-roles="estudiante docente administrativo"><label for="u-mail">Correo institucional</label><input id="u-mail" name="email" type="email" value="' + esc(data.email || '') + '" placeholder="usuario@' + PD.EMAIL_DOMAIN + '"><p class="err" data-err="email" hidden></p></div></div>' +
       '<div class="field" data-field="career" data-roles="estudiante"><label for="u-career">Carrera</label><select id="u-career" name="career">' + careerOpts + '</select><p class="err" data-err="career" hidden></p></div>' +
+      '<div class="field" data-field="phone"><label for="u-phone">Teléfono <span class="opt">(opcional)</span></label><input id="u-phone" name="phone" type="tel" inputmode="tel" maxlength="20" value="' + esc(data.phone || '') + '" placeholder="Ej. 9999-9999"><p class="err" data-err="phone" hidden></p></div>' +
       '<div class="notice" data-roles="exterior">' + icon('info', 18) + '<span>Las personas externas a UNITEC no necesitan número de cuenta, correo institucional ni carrera.</span></div>' +
       '<label class="switch"><input type="checkbox" name="active"' + (data.active !== false ? ' checked' : '') + '><span class="switch__track"></span><span>Usuario activo <small>Los usuarios inactivos no pueden recibir préstamos nuevos.</small></span></label>' +
       formError +
@@ -741,15 +745,16 @@
         });
         $('#u-name', d).addEventListener('input', function () { setErr(d, 'name', ''); });
         $('#u-career', d).addEventListener('change', function () { setErr(d, 'career', ''); });
+        $('#u-phone', d).addEventListener('input', function () { setErr(d, 'phone', ''); });
         $('#u-name', d).focus();
 
         f.addEventListener('submit', function (e) {
           e.preventDefault();
-          ['name', 'account', 'email', 'career'].forEach(function (k) { setErr(d, k, ''); });
+          ['name', 'account', 'email', 'career', 'phone'].forEach(function (k) { setErr(d, k, ''); });
           var v = {
             id: u && u.id, name: $('#u-name', d).value.trim(), role: f.elements.role.value,
             account: $('#u-acct', d).value.trim(), email: $('#u-mail', d).value.trim().toLowerCase(),
-            career: $('#u-career', d).value, active: f.elements.active.checked
+            career: $('#u-career', d).value, phone: $('#u-phone', d).value.trim(), active: f.elements.active.checked
           };
           var errs = {}, others = S.get().users.filter(function (x) { return x.id !== v.id; });
           if (!/\S+\s+\S+/.test(v.name)) errs.name = 'Escribe el nombre y al menos un apellido.';
@@ -764,6 +769,7 @@
             else if (!re.test(v.email)) errs.email = 'Usa un correo institucional (@' + PD.EMAIL_DOMAIN + ').';
             else if (others.some(function (x) { return x.email === v.email; })) errs.email = 'Este correo ya está registrado.';
           }
+          if (v.phone && !PD.isPhone(v.phone)) errs.phone = 'Escribe un teléfono válido, con al menos 8 dígitos.';
           var keys = Object.keys(errs);
           if (keys.length) {
             keys.forEach(function (k) { setErr(d, k, errs[k]); });
@@ -794,7 +800,7 @@
       '<div class="field" data-field="name"><label for="i-name">Nombre</label><input id="i-name" type="text" maxlength="80" value="' + esc(data.name || '') + '" placeholder="Ej. Balón de fútbol #5"><p class="err" data-err="name" hidden></p></div>' +
       '<div class="grid2"><div class="field"><label for="i-cat">Categoría</label><select id="i-cat">' + cats + '</select></div>' +
       '<div class="field"><label for="i-code">Código <span class="opt">(opcional)</span></label><input id="i-code" type="text" maxlength="10" value="' + esc(data.code || '') + '" placeholder="Se genera solo"></div></div>' +
-      '<div class="grid2"><div class="field" data-field="total"><label for="i-total">Cantidad total</label><input id="i-total" type="number" min="1" max="100000" value="' + data.total + '"><p class="err" data-err="total" hidden></p></div>' +
+      '<div class="grid2"><div class="field" data-field="total"><label for="i-total">Cantidad total</label><input id="i-total" type="number" min="0" max="100000" value="' + data.total + '"><p class="hint">Escribe 0 si aún no se sabe.</p><p class="err" data-err="total" hidden></p></div>' +
       '<div class="field" data-field="oos"><label for="i-oos">Fuera de servicio</label><input id="i-oos" type="number" min="0" value="' + data.outOfService + '"><p class="hint">Dañadas o en reparación.</p><p class="err" data-err="oos" hidden></p></div></div>' +
       formError +
       '</div><footer class="modal__foot"><button type="button" class="btn btn--ghost" data-close>Cancelar</button>' +
@@ -811,10 +817,10 @@
           var name = $('#i-name', d).value.trim(), total = parseInt($('#i-total', d).value, 10), oos = parseInt($('#i-oos', d).value, 10) || 0;
           var lent = it ? (S.stock()[it.id] || { lent: 0 }).lent : 0, errs = {};
           if (name.length < 3) errs.name = 'Escribe el nombre del artículo.';
-          if (!total || total < 1) errs.total = 'Indica al menos 1 unidad.';
+          if (isNaN(total) || total < 0) errs.total = 'Escribe la cantidad (0 si aún no se sabe).';
           else if (total > 100000) errs.total = 'El máximo es 100 000 unidades.';
-          if (oos < 0 || (total && oos > total)) errs.oos = 'No puede superar el total.';
-          else if (total && total - oos < lent) errs.oos = 'Hay ' + lent + ' prestadas ahora; el stock utilizable no puede ser menor.';
+          if (oos < 0 || (total >= 0 && oos > total)) errs.oos = 'No puede superar el total.';
+          else if (total >= 0 && total - oos < lent) errs.oos = 'Hay ' + lent + ' prestadas ahora; el stock utilizable no puede ser menor.';
           var keys = Object.keys(errs);
           if (keys.length) { keys.forEach(function (k) { setErr(d, k, errs[k]); }); var el = $('[data-field="' + keys[0] + '"] input', d); if (el) el.focus(); return; }
           var v = { id: it && it.id, name: name, category: $('#i-cat', d).value, total: total, outOfService: oos, code: $('#i-code', d).value };

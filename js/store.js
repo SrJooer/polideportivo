@@ -86,6 +86,7 @@
     if (r.account) u.account = r.account;
     if (r.email) u.email = r.email;
     if (r.career) u.career = r.career;
+    if (r.phone) u.phone = r.phone;
     return u;
   }
   function toLoan(r) {
@@ -222,7 +223,8 @@
       name: d.name.trim(), role: d.role, active: d.active !== false,
       account: d.role === 'estudiante' ? d.account : null,
       career: d.role === 'estudiante' ? d.career : null,
-      email: d.role === 'exterior' ? null : d.email.trim().toLowerCase()
+      email: d.role === 'exterior' ? null : d.email.trim().toLowerCase(),
+      phone: (d.phone || '').trim() || null
     };
     var q = d.id ? db.from('people').update(row).eq('id', d.id) : db.from('people').insert(row);
     return write(q.select().single()).then(toUser);
