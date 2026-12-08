@@ -29,21 +29,32 @@
 
   function loginError(e) {
     var msg = (e && e.message) || '';
-    if (/invalid login credentials/i.test(msg)) return 'Correo o contraseña incorrectos.';
+    if (/invalid login credentials/i.test(msg)) return 'Usuario o contraseña incorrectos.';
     if (/email not confirmed/i.test(msg)) return 'La cuenta no está confirmada. Créala en Supabase con la opción «Auto Confirm User».';
     if (/rate limit|too many/i.test(msg)) return 'Demasiados intentos. Espera unos minutos.';
     if (/api key/i.test(msg)) return 'La clave de js/config.js no es válida para este proyecto.';
     return S.friendly(e).message;
   }
 
+  /* Las cuentas sin correo real se crean como usuario@PD.LOGIN_DOMAIN:
+     para entrar basta con escribir el usuario. */
+  function loginEmail(text) {
+    var v = text.trim().toLowerCase();
+    return v.indexOf('@') === -1 ? v + '@' + PD.LOGIN_DOMAIN : v;
+  }
+  function accountName(email) {
+    var suffix = '@' + PD.LOGIN_DOMAIN;
+    return String(email || '').toLowerCase().endsWith(suffix) ? email.slice(0, -suffix.length) : email;
+  }
+
   function login() {
     panel('Iniciar sesión',
       '<form novalidate>' +
-      '<div class="field"><label for="l-mail">Correo</label><input id="l-mail" type="email" autocomplete="username"></div>' +
+      '<div class="field"><label for="l-mail">Usuario o correo</label><input id="l-mail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></div>' +
       '<div class="field"><label for="l-pass">Contraseña</label><input id="l-pass" type="password" autocomplete="current-password"></div>' +
       '<p class="err err--box" role="alert" hidden></p>' +
       '<button type="submit" class="btn btn--primary">Entrar ' + arrow + '</button>' +
-      '<p class="hint">Usa la cuenta de administrador creada para este sistema, no la contraseña de tu correo institucional.</p></form>');
+      '<p class="hint">Usa la cuenta creada para este sistema, no la contraseña de tu correo institucional.</p></form>');
 
     var form = gate.querySelector('form'), mail = gate.querySelector('#l-mail'), pass = gate.querySelector('#l-pass');
     var btn = form.querySelector('button'), box = form.querySelector('.err');
@@ -53,9 +64,9 @@
       e.preventDefault();
       if (btn.disabled) return;
       box.hidden = true;
-      if (!mail.value.trim() || !pass.value) return fail('Escribe tu correo y tu contraseña.');
+      if (!mail.value.trim() || !pass.value) return fail('Escribe tu usuario y tu contraseña.');
       btn.disabled = true;
-      client.auth.signInWithPassword({ email: mail.value.trim(), password: pass.value }).then(
+      client.auth.signInWithPassword({ email: loginEmail(mail.value), password: pass.value }).then(
         function (res) { if (res.error) fail(loginError(res.error)); },   // si no hay error, llega el aviso de sesión
         function (err) { fail(loginError(err)); }
       );
@@ -81,12 +92,12 @@
       if (id !== seen) return;
       if (res.error) return retryable(S.friendly(res.error));
       if (res.data !== true) {
-        return message('Sin permiso', 'La cuenta ' + user.email + ' no está registrada como administrador de este panel.', [{ label: 'Usar otra cuenta', fn: signOut }]);
+        return message('Sin permiso', 'La cuenta ' + accountName(user.email) + ' no tiene acceso a este panel.', [{ label: 'Usar otra cuenta', fn: signOut }]);
       }
       return S.sync().then(function () {
         if (id !== seen) return;
         gate.innerHTML = '';
-        PD.app.start(user.email);
+        PD.app.start(accountName(user.email));
       });
     }).then(null, retryable);
   }

@@ -28,6 +28,8 @@
 
   /* Reglas de validación (ajustables) */
   PD.EMAIL_DOMAIN = 'unitec.edu';
+  /* Dominio interno (no recibe correo) para entrar al panel solo con un usuario */
+  PD.LOGIN_DOMAIN = 'polideportivo.local';
   PD.ACCOUNT_RE = /^\d{8}$/;
   /* Teléfono: dígitos, espacios y guiones, con + opcional (entre 8 y 15 dígitos) */
   PD.isPhone = function (v) {
