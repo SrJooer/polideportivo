@@ -1,0 +1,150 @@
+/* Arranque: enrutador por hash, ciclo de renderizado y eventos globales */
+(function () {
+  'use strict';
+  var PD = (window.PD = window.PD || {});
+  var ROUTES = ['resumen', 'inventario', 'prestamos', 'usuarios', 'estadisticas'];
+  var main = document.getElementById('view');
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function current() {
+    var h = location.hash.replace(/^#\/?/, '');
+    return ROUTES.indexOf(h) !== -1 ? h : 'resumen';
+  }
+
+  function countUp(root) {
+    if (reduced) return;
+    root.querySelectorAll('[data-count]').forEach(function (el) {
+      var to = parseInt(el.getAttribute('data-count'), 10) || 0;
+      if (to === 0) return;
+      var t0 = performance.now(), dur = 900;
+      el.textContent = '0';
+      (function step(t) {
+        var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(to * e).toLocaleString('es');
+        if (p < 1) requestAnimationFrame(step);
+      })(t0);
+    });
+  }
+
+  function setNav(route) {
+    document.querySelectorAll('#nav a').forEach(function (a) {
+      var on = a.getAttribute('data-route') === route;
+      a.classList.toggle('is-active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+
+  var running = false; // solo se dibuja con una sesión de administrador abierta
+
+  /* enter: animación de entrada de la vista · charts: animar solo los gráficos */
+  function render(enter, charts) {
+    if (!running) return;
+    var route = current(), view = PD.views[route];
+    main.className = 'view' + (enter ? ' view--enter' : ' view--still');
+    main.innerHTML = view.render();
+    PD.hydrateIcons(main);
+    PD.views.fill(enter || !!charts);
+    setNav(route);
+    if (enter) {
+      document.title = view.title + ' · Polideportivo UNITEC';
+      window.scrollTo(0, 0);
+      countUp(main);
+      // Evita que las animaciones de entrada se repitan al filtrar o buscar
+      setTimeout(function () { main.classList.remove('view--enter'); }, 1600);
+    } else if (charts) {
+      main.querySelectorAll('.chart').forEach(function (c) { c.classList.remove('chart--static'); });
+    }
+  }
+
+  PD.refresh = function (charts) { render(false, charts); };
+
+  /* Navegación */
+  window.addEventListener('hashchange', function () {
+    closeNav();
+    render(true);
+  });
+
+  function closeNav() {
+    document.body.classList.remove('nav-open');
+    var b = document.querySelector('.burger');
+    if (b) b.setAttribute('aria-expanded', 'false');
+  }
+
+  /* Delegación de clics para [data-action] */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-action]');
+    if (!el || el.disabled) return;
+    var name = el.getAttribute('data-action');
+    if (name === 'nav:toggle') {
+      var open = document.body.classList.toggle('nav-open');
+      el.setAttribute('aria-expanded', open ? 'true' : 'false');
+      return;
+    }
+    var fn = PD.actions[name];
+    if (fn) { e.preventDefault(); fn(el, e); }
+  });
+
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeNav(); });
+
+  /* Sombra de la barra al hacer scroll */
+  var topbar = document.getElementById('topbar');
+  function onScroll() { topbar.classList.toggle('is-stuck', window.scrollY > 6); }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* Reajuste de gráficos al cambiar el tamaño */
+  var rt;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { PD.views.fill(false); }, 160);
+  });
+
+  function editing() {
+    if (PD.modal.isOpen()) return true;
+    var a = document.activeElement;
+    return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  }
+
+  /* Cada 30 s (y al volver a la pestaña): trae cambios hechos desde otros
+     equipos y refresca la cuenta regresiva si nadie está editando */
+  function tick() {
+    if (!running || document.hidden) return;
+    PD.store.sync().catch(function () { /* el pie de página ya avisa */ }).then(function () {
+      if (!editing()) render(false, false);
+    });
+  }
+  setInterval(tick, 30000);
+  document.addEventListener('visibilitychange', tick);
+
+  /* Estado de la conexión en el pie de página */
+  PD.store.onStatus(function () {
+    var el = document.getElementById('syncStatus'), S = PD.store;
+    if (!el) return;
+    el.classList.toggle('is-bad', !!S.syncError);
+    el.textContent = S.syncError
+      ? 'Sin conexión' + (S.syncedAt ? ' · datos de las ' + PD.fmtTime(S.syncedAt) : '')
+      : 'Actualizado a las ' + PD.fmtTime(S.syncedAt);
+  });
+
+  PD.app = {
+    start: function (email) {
+      running = true;
+      document.body.classList.remove('is-locked');
+      document.getElementById('account').textContent = email || '';
+      if (!location.hash) history.replaceState(null, '', '#/resumen');
+      render(true);
+    },
+    stop: function () {
+      running = false;
+      document.body.classList.add('is-locked');
+      closeNav();
+      PD.modal.close();
+      main.innerHTML = '';
+      document.getElementById('toasts').innerHTML = '';
+      document.getElementById('account').textContent = '';
+      document.title = 'Polideportivo UNITEC · Inventario y préstamos';
+    }
+  };
+
+  PD.hydrateIcons(document);
+})();

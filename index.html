@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polideportivo UNITEC · Inventario y préstamos</title>
+  <meta name="description" content="Panel administrativo para gestionar el inventario, los préstamos y los usuarios del polideportivo de UNITEC.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="assets/unitec-isotipo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="is-locked">
+  <a class="skip" href="#view">Saltar al contenido</a>
+  <div class="bg" aria-hidden="true"><i></i><i></i></div>
+
+  <!-- Inicio de sesión y avisos de conexión (js/auth.js) -->
+  <div class="gate" id="gate"></div>
+  <noscript><p style="padding:24px">Este panel necesita JavaScript.</p></noscript>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="#/resumen" aria-label="UNITEC · Polideportivo">
+        <img src="assets/unitec-logo.png" alt="UNITEC" height="40">
+        <span class="brand__tag">Polideportivo</span>
+      </a>
+
+      <nav class="nav" id="nav" aria-label="Principal">
+        <a href="#/resumen" data-route="resumen">Resumen</a>
+        <a href="#/inventario" data-route="inventario">Inventario</a>
+        <a href="#/prestamos" data-route="prestamos">Préstamos</a>
+        <a href="#/usuarios" data-route="usuarios">Usuarios</a>
+        <a href="#/estadisticas" data-route="estadisticas">Estadísticas</a>
+      </nav>
+
+      <div class="topbar__end">
+        <button class="btn btn--primary btn--sm" type="button" data-action="loan:new">Nuevo préstamo <span class="btn__ic" data-ic="arrow" data-size="16"></span></button>
+        <button class="icon-btn" type="button" data-action="auth:signout" aria-label="Cerrar sesión" data-tip="Cerrar sesión"><span data-ic="logout"></span></button>
+        <button class="burger" type="button" data-action="nav:toggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav"><span data-ic="menu"></span></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <footer class="footer">
+    <div class="footer__inner">
+      <img src="assets/unitec-logo-blanco.png" alt="UNITEC" height="30">
+      <p>Sistema de inventario del polideportivo · <span id="syncStatus" class="footer__status" aria-live="polite"></span></p>
+      <span id="account" class="footer__account"></span>
+    </div>
+  </footer>
+
+  <dialog id="modal" class="modal" aria-modal="true"></dialog>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="tip" class="tip" role="tooltip"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+</body>
+</html>
