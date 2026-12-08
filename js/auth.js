@@ -88,14 +88,17 @@
     }
     message('Conectando…', 'Cargando el inventario.');
     S.reset();
+    // Permiso y datos se piden a la vez; sin permiso la base no entrega nada
+    var loading = S.sync().then(function () { return null; }, function (err) { return err; });
     client.rpc('is_admin').then(function (res) {
       if (id !== seen) return;
       if (res.error) return retryable(S.friendly(res.error));
       if (res.data !== true) {
         return message('Sin permiso', 'La cuenta ' + accountName(user.email) + ' no tiene acceso a este panel.', [{ label: 'Usar otra cuenta', fn: signOut }]);
       }
-      return S.sync().then(function () {
+      return loading.then(function (err) {
         if (id !== seen) return;
+        if (err) return retryable(err);
         gate.innerHTML = '';
         PD.app.start(accountName(user.email));
       });

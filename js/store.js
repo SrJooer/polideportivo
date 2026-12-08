@@ -6,6 +6,7 @@
   'use strict';
   var PD = (window.PD = window.PD || {});
   var PAGE = 1000;            // filas por petición
+  var LAST_PAGE = 100;        // menos filas que esto: ya no hay más que pedir
   var OVERLAP = 5 * 60000;    // margen al pedir préstamos modificados
   var LOAN_COLS = 'id, person_id, item_id, qty, start_at, due_at, returned_at, note, updated_at';
 
@@ -68,8 +69,9 @@
     var rows = [];
     function page(from) {
       return run(build().range(from, from + PAGE - 1)).then(function (data) {
-        if (!data.length) return rows;
         rows = rows.concat(data);
+        // El límite de filas del proyecto nunca es menor que LAST_PAGE
+        if (data.length < LAST_PAGE) return rows;
         return page(from + data.length);
       });
     }
@@ -129,22 +131,22 @@
 
       var full = since === null || epoch !== st.loans_epoch;
       var from = full ? null : new Date(since - OVERLAP).toISOString();
-      // Préstamos primero: así sus usuarios y artículos ya existen al leerlos después
-      return fetchAll(function () {
-        var q = db.from('loans').select(LOAN_COLS);
-        if (from) q = q.gte('updated_at', from);
-        return q.order('id');
-      }).then(function (loanRows) {
-        return Promise.all([
-          fetchAll(function () { return db.from('items').select('*').order('created_at').order('id'); }),
-          fetchAll(function () { return db.from('people').select('*').order('created_at').order('id'); })
-        ]).then(function (res) {
-          if (gen !== generation) return false;
-          apply(res[0], res[1], loanRows, full);
-          version = st.version;
-          epoch = st.loans_epoch;
-          return true;
-        });
+      // Las tres a la vez para esperar menos. Si algo cambia mientras se leen, la
+      // versión leída arriba queda atrás y la siguiente sincronización lo recoge.
+      return Promise.all([
+        fetchAll(function () {
+          var q = db.from('loans').select(LOAN_COLS);
+          if (from) q = q.gte('updated_at', from);
+          return q.order('id');
+        }),
+        fetchAll(function () { return db.from('items').select('*').order('created_at').order('id'); }),
+        fetchAll(function () { return db.from('people').select('*').order('created_at').order('id'); })
+      ]).then(function (res) {
+        if (gen !== generation) return false;
+        apply(res[1], res[2], res[0], full);
+        version = st.version;
+        epoch = st.loans_epoch;
+        return true;
       });
     });
   }

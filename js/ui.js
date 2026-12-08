@@ -3,6 +3,19 @@
   'use strict';
   var PD = (window.PD = window.PD || {});
 
+  /* Sin aceleración gráfica el navegador dibuja con el procesador y las
+     animaciones se traban: en ese caso se usa una versión sin efectos. */
+  PD.lite = (function () {
+    try {
+      var gl = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true });
+      if (!gl) return true;
+      var lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext(); // solo era para comprobar: se libera
+      return false;
+    } catch (e) { return true; }
+  })();
+  if (PD.lite) document.documentElement.classList.add('lite');
+
   /* ---------- Iconos (trazo, 24x24) ---------- */
   var ICONS = {
     search: '<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/>',

@@ -12,7 +12,7 @@
   }
 
   function countUp(root) {
-    if (reduced) return;
+    if (reduced || PD.lite) return;
     root.querySelectorAll('[data-count]').forEach(function (el) {
       var to = parseInt(el.getAttribute('data-count'), 10) || 0;
       if (to === 0) return;
@@ -109,8 +109,9 @@
      equipos y refresca la cuenta regresiva si nadie está editando */
   function tick() {
     if (!running || document.hidden) return;
-    PD.store.sync().catch(function () { /* el pie de página ya avisa */ }).then(function () {
-      if (!editing()) render(false, false);
+    PD.store.sync().catch(function () { /* el pie de página ya avisa */ }).then(function (changed) {
+      // Redibujar toda la vista solo si hay datos nuevos o cuentas regresivas en marcha
+      if ((changed || PD.store.openLoans().length) && !editing()) render(false, false);
     });
   }
   setInterval(tick, 30000);
