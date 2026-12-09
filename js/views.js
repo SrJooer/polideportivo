@@ -347,9 +347,9 @@
           '<td>' + (u.email ? esc(u.email) : '<span class="na">No aplica</span>') + '</td>' +
           '<td class="career">' + (u.career ? '<span>' + esc(u.career) + '</span>' : dash) + '</td>' +
           '<td class="num">' + loansCell + '</td>' +
-          '<td>' + (u.active ? '<span class="chip chip--ok"><i class="dot"></i>Activo</span>' : '<span class="chip chip--muted"><i class="dot"></i>Inactivo</span>') + '</td>' +
-          '<td class="actions"><div><button type="button" class="icon-btn" data-action="user:edit" data-id="' + u.id + '" aria-label="Editar a ' + esc(u.name) + '">' + icon('edit', 17) + '</button>' +
-          '<button type="button" class="icon-btn icon-btn--danger" data-action="user:delete" data-id="' + u.id + '" aria-label="Eliminar a ' + esc(u.name) + '">' + icon('trash', 17) + '</button></div></td></tr>';
+          '<td>' + (u.pending ? '<span class="chip chip--info"><i class="dot"></i>Guardando…</span>' : u.active ? '<span class="chip chip--ok"><i class="dot"></i>Activo</span>' : '<span class="chip chip--muted"><i class="dot"></i>Inactivo</span>') + '</td>' +
+          '<td class="actions"><div><button type="button" class="icon-btn" data-action="user:edit" data-id="' + u.id + '"' + (u.pending ? ' disabled' : '') + ' aria-label="Editar a ' + esc(u.name) + '">' + icon('edit', 17) + '</button>' +
+          '<button type="button" class="icon-btn icon-btn--danger" data-action="user:delete" data-id="' + u.id + '"' + (u.pending ? ' disabled' : '') + ' aria-label="Eliminar a ' + esc(u.name) + '">' + icon('trash', 17) + '</button></div></td></tr>';
       }).join('') + '</tbody></table></div>' + pager(list.length, ui.users.page, 'users');
   }
 
@@ -532,9 +532,10 @@
 
   /* Guarda desde un modal: bloquea el botón mientras responde la base de datos */
   function submitting(d, form, task, onOk) {
-    var btn = $('button[type=submit]', form);
+    var btn = $('button[type=submit]', form), label = btn.innerHTML;
     if (btn.disabled) return;
     btn.disabled = true;
+    btn.textContent = 'Guardando…';
     setErr(d, 'form', '');
     task().then(function (res) {
       if (form.isConnected) PD.modal.close();
@@ -542,7 +543,7 @@
       PD.refresh();
     }, function (err) {
       // Si el modal ya se cerró, el error se avisa con un mensaje flotante
-      if (form.isConnected) { btn.disabled = false; setErr(d, 'form', err.message); }
+      if (form.isConnected) { btn.disabled = false; btn.innerHTML = label; setErr(d, 'form', err.message); }
       else PD.toast(err.message, { icon: 'alert' });
       PD.refresh();
     });
@@ -562,7 +563,7 @@
       PD.toast('Primero agrega artículos al inventario.', { icon: 'info', action: { label: 'Agregar', fn: function () { openItemModal(); } } });
       return;
     }
-    if (!s.users.some(function (u) { return u.active; })) {
+    if (!s.users.some(function (u) { return u.active && !u.pending; })) {
       PD.toast('Primero registra al menos un usuario activo.', { icon: 'info', action: { label: 'Registrar', fn: function () { openUserModal(); } } });
       return;
     }
@@ -628,7 +629,7 @@
             picker.innerHTML = '<label class="search search--block">' + icon('search', 18) + '<input id="uq" type="search" placeholder="Buscar por nombre, cuenta o correo" autocomplete="off"></label><ul class="results" id="uresults"></ul>';
             var q = $('#uq', picker), list = $('#uresults', picker);
             var update = function () {
-              var found = S.get().users.filter(function (u) { return u.active && matches(q.value, [u.name, u.account || '', u.email || '', u.phone || '']); }).slice(0, 5);
+              var found = S.get().users.filter(function (u) { return u.active && !u.pending && matches(q.value, [u.name, u.account || '', u.email || '', u.phone || '']); }).slice(0, 5);
               list.innerHTML = found.length ? found.map(function (u) {
                 return '<li><button type="button" data-uid="' + u.id + '">' + avatar(u) + '<span><strong>' + esc(u.name) + '</strong><small>' + esc(userSub(u)) + '</small></span>' + PD.roleChip(u.role) + '</button></li>';
               }).join('') : '<li class="results__none">Sin coincidencias. Puedes crear al usuario desde la pestaña Usuarios.</li>';
@@ -704,9 +705,26 @@
   /* =====================================================================
      MODAL: USUARIO
      ===================================================================== */
-  function openUserModal(id) {
+  /* Alta de usuario: cierra el formulario al instante y guarda por detrás */
+  function createUser(v) {
+    var started = Date.now(), saving = S.saveUser(v);
+    PD.modal.close();
+    PD.refresh();
+    saving.then(function (saved) {
+      var secs = Math.round((Date.now() - started) / 1000);
+      PD.toast('Usuario creado: ' + saved.name + ' (' + PD.ROLES[saved.role].label.toLowerCase() + ').' + (secs >= 5 ? ' La conexión tardó ' + secs + ' s en guardarlo.' : ''));
+      PD.refresh();
+    }, function (err) {
+      PD.refresh();
+      // No se pierde lo escrito: vuelve el formulario con el motivo
+      if (PD.modal.isOpen()) PD.toast('No se guardó a ' + v.name + '. ' + err.message, { icon: 'alert' });
+      else openUserModal(null, v, err.message);
+    });
+  }
+
+  function openUserModal(id, draft, problem) {
     var u = id ? S.user(id) : null;
-    var data = u ? u : { role: 'estudiante', active: true };
+    var data = u || draft || { role: 'estudiante', active: true };
     var roles = Object.keys(PD.ROLES).map(function (r) {
       return '<label class="seg__opt"><input type="radio" name="role" value="' + r + '"' + (data.role === r ? ' checked' : '') + '><span>' + PD.ROLES[r].label + '</span></label>';
     }).join('');
@@ -733,7 +751,8 @@
 
     PD.modal.open(html, {
       onMount: function (d) {
-        var f = $('form', d), emailTouched = !!(u && u.email);
+        var f = $('form', d), emailTouched = !!((u || draft) && data.email);
+        if (problem) setErr(d, 'form', problem);
         function sync() {
           var role = f.elements.role.value;
           $$('[data-roles]', d).forEach(function (el) { el.hidden = el.getAttribute('data-roles').split(' ').indexOf(role) === -1; });
@@ -780,8 +799,9 @@
             if (el) el.focus();
             return;
           }
+          if (!u) return createUser(v);
           submitting(d, f, function () { return S.saveUser(v); }, function (saved) {
-            PD.toast(u ? 'Cambios guardados en ' + saved.name.split(' ')[0] + '.' : 'Usuario creado: ' + saved.name + ' (' + PD.ROLES[saved.role].label.toLowerCase() + ').');
+            PD.toast('Cambios guardados en ' + saved.name.split(' ')[0] + '.');
           });
         });
       }

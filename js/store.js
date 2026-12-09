@@ -16,6 +16,7 @@
   var queue = Promise.resolve();
   var statusListener = null;
   var state, maps, rawLoans, version, epoch, since;
+  var pending;                // usuarios que ya se muestran pero aún se están guardando
 
   function noop() {}
 
@@ -51,6 +52,7 @@
     state = { items: [], users: [], loans: [] };
     maps = { items: {}, users: {}, loans: {} };
     rawLoans = {};
+    pending = {};
     version = epoch = since = null;
     S.syncedAt = null;
     S.syncError = null;
@@ -134,6 +136,9 @@
     var items = itemRows.map(toItem), users = peopleRows.map(toUser);
     maps.items = index(items);
     maps.users = index(users);
+    Object.keys(pending).forEach(function (id) {
+      if (!maps.users[id]) { maps.users[id] = pending[id]; users.push(pending[id]); }
+    });
     if (full) { rawLoans = {}; since = null; }
     loanRows.forEach(function (r) {
       rawLoans[r.id] = toLoan(r);
@@ -254,9 +259,37 @@
       email: d.role === 'exterior' ? null : d.email.trim().toLowerCase(),
       phone: (d.phone || '').trim() || null
     };
-    var q = d.id ? db.from('people').update(row).eq('id', d.id) : db.from('people').insert(row);
-    return write(q.select().single()).then(toUser);
+    if (d.id) return write(db.from('people').update(row).eq('id', d.id).select().single()).then(toUser);
+
+    // Alta: se muestra enseguida y se guarda por detrás, para que la página no
+    // se quede esperando a la red. El id lo pone el navegador.
+    var id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : null;
+    if (!id) return write(db.from('people').insert(row).select().single()).then(toUser);
+    row.id = id;
+    var gen = generation;
+    var temp = toUser(row);
+    temp.pending = true;
+    pending[id] = temp;
+    putUser(id, temp);
+
+    function settle(user) {
+      if (gen !== generation) return;   // se cerró la sesión mientras tanto
+      delete pending[id];
+      putUser(id, user);
+      S.sync().catch(noop);
+    }
+    return run(db.from('people').insert(row).select().single()).then(
+      function (saved) { var user = toUser(saved); settle(user); return user; },
+      function (err) { settle(null); throw err; }
+    );
   };
+
+  /* Pone, cambia o quita (user = null) un usuario en la copia en memoria */
+  function putUser(id, user) {
+    var rest = state.users.filter(function (u) { return u.id !== id; });
+    if (user) { maps.users[id] = user; rest.push(user); } else delete maps.users[id];
+    state = { items: state.items, users: rest, loans: state.loans };
+  }
 
   /* ---------- Inventario ---------- */
   S.saveItem = function (d) {
