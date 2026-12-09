@@ -39,14 +39,7 @@
 
   /* Las cuentas sin correo real se crean como usuario@PD.LOGIN_DOMAIN:
      para entrar basta con escribir el usuario. */
-  function loginEmail(text) {
-    var v = text.trim().toLowerCase();
-    return v.indexOf('@') === -1 ? v + '@' + PD.LOGIN_DOMAIN : v;
-  }
-  function accountName(email) {
-    var suffix = '@' + PD.LOGIN_DOMAIN;
-    return String(email || '').toLowerCase().endsWith(suffix) ? email.slice(0, -suffix.length) : email;
-  }
+  var loginEmail = PD.toLoginEmail, accountName = PD.accountName;
 
   function login() {
     panel('Iniciar sesión',
@@ -89,21 +82,38 @@
     }
     message('Conectando…', 'Cargando el inventario.');
     S.reset();
-    // Permiso y datos se piden a la vez; sin permiso la base no entrega nada
+    // Rol y datos se piden a la vez; sin acceso la base no entrega nada
     var loading = S.sync().then(function () { return null; }, function (err) { return err; });
-    client.rpc('is_admin').then(function (res) {
+    client.rpc('mi_rol').then(function (res) {
       if (id !== seen) return;
       if (res.error) return retryable(S.friendly(res.error));
-      if (res.data !== true) {
+      if (!PD.ACCESS[res.data]) {
         return message('Sin permiso', 'La cuenta ' + accountName(user.email) + ' no tiene acceso a este panel.', [{ label: 'Usar otra cuenta', fn: signOut }]);
       }
       return loading.then(function (err) {
         if (id !== seen) return;
         if (err) return retryable(err);
         gate.innerHTML = '';
-        PD.app.start(accountName(user.email), token);
+        PD.me.id = user.id;
+        PD.me.email = user.email;
+        PD.me.role = res.data;
+        PD.app.start(token);
       });
     }).then(null, retryable);
+  }
+
+  /* Vuelve a preguntar el rol: un administrador pudo cambiarlo o quitar el
+     acceso mientras este panel estaba abierto. */
+  function check() {
+    if (!client || !user) return;
+    var id = user.id;
+    client.rpc('mi_rol').then(function (res) {
+      if (id !== seen || !res || res.error) return;   // sin conexión: se vuelve a intentar luego
+      if (!PD.ACCESS[res.data]) {
+        return message('Acceso retirado', 'La cuenta ' + accountName(user.email) + ' ya no tiene acceso a este panel.', [{ label: 'Usar otra cuenta', fn: signOut }]);
+      }
+      if (res.data !== PD.me.role) PD.app.setRole(res.data);
+    }).then(null, function () { /* se reintenta en la siguiente revisión */ });
   }
 
   function handle(session) {
@@ -113,7 +123,7 @@
     seen = id;
     user = session ? session.user : null;
     if (user) enter();
-    else { S.reset(); login(); }
+    else { PD.me.id = PD.me.role = null; PD.me.email = ''; S.reset(); login(); }
   }
 
   /* ---------- Arranque ---------- */
@@ -149,5 +159,6 @@
   }
 
   PD.actions['auth:signout'] = signOut;
+  PD.auth = { check: check, signOut: signOut };
   boot();
 })();

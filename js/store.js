@@ -156,7 +156,7 @@
     if (!db || gen !== generation) return Promise.resolve(false);
     return run(db.from('sync_state').select('version, loans_epoch').eq('id', 1).maybeSingle()).then(function (st) {
       if (gen !== generation) return false;
-      if (!st) throw new Error('No se pudo leer la base de datos. Comprueba que tu cuenta sea administrador.');
+      if (!st) throw new Error('No se pudo leer la base de datos. Comprueba que tu cuenta tenga acceso.');
       if (version === st.version) return false;
 
       var full = since === null || epoch !== st.loans_epoch;
@@ -290,6 +290,24 @@
     if (user) { maps.users[id] = user; rest.push(user); } else delete maps.users[id];
     state = { items: state.items, users: rest, loans: state.loans };
   }
+
+  /* ---------- Cuentas de acceso (solo administradores) ----------
+     Las contraseñas viajan una sola vez, cifradas por HTTPS, hacia funciones de
+     la base de datos que las guardan con bcrypt; la página nunca las vuelve a leer. */
+  S.listAccounts = function () { return run(db.rpc('cuentas_listar')); };
+  S.createAccount = function (d) {
+    return run(db.rpc('cuenta_crear', { p_email: d.email, p_password: d.password, p_rol: d.rol }));
+  };
+  S.setAccountPassword = function (id, password) {
+    return run(db.rpc('cuenta_cambiar_clave', { p_id: id, p_password: password }));
+  };
+  S.setAccountEmail = function (id, email) {
+    return run(db.rpc('cuenta_cambiar_correo', { p_id: id, p_email: email }));
+  };
+  S.setAccountRole = function (id, rol) {
+    return run(db.rpc('cuenta_cambiar_rol', { p_id: id, p_rol: rol }));
+  };
+  S.deleteAccount = function (id) { return run(db.rpc('cuenta_eliminar', { p_id: id })); };
 
   /* ---------- Inventario ---------- */
   S.saveItem = function (d) {

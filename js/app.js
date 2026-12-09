@@ -2,13 +2,27 @@
 (function () {
   'use strict';
   var PD = (window.PD = window.PD || {});
-  var ROUTES = ['resumen', 'inventario', 'prestamos', 'usuarios', 'estadisticas'];
+  var ROUTES = ['resumen', 'inventario', 'prestamos', 'usuarios', 'estadisticas', 'cuentas'];
   var main = document.getElementById('view');
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function current() {
     var h = location.hash.replace(/^#\/?/, '');
+    if (h === 'cuentas' && !PD.can('cuenta:ver')) return 'resumen';   // panel solo para administradores
     return ROUTES.indexOf(h) !== -1 ? h : 'resumen';
+  }
+
+  /* Oculta los botones que el rol de la cuenta no puede usar. La base de datos
+     rechaza igualmente cualquier intento: esto solo evita botones inútiles. */
+  function applyAccess() {
+    var role = PD.me.role;
+    document.body.setAttribute('data-access', role || '');
+    var hidden = (PD.DENIED[role] || []).map(function (a) { return '[data-action="' + a + '"]'; });
+    var css = document.getElementById('accessStyle');
+    if (!css) { css = document.createElement('style'); css.id = 'accessStyle'; document.head.appendChild(css); }
+    css.textContent = hidden.length ? hidden.join(',') + ' { display: none !important; }' : '';
+    var label = document.getElementById('account');
+    if (label) label.textContent = PD.me.email ? PD.accountName(PD.me.email) + (PD.ACCESS[role] ? ' · ' + PD.ACCESS[role].label : '') : '';
   }
 
   function countUp(root) {
@@ -27,7 +41,7 @@
   }
 
   function setNav(route) {
-    document.querySelectorAll('#nav a').forEach(function (a) {
+    document.querySelectorAll('.topbar [data-route]').forEach(function (a) {
       var on = a.getAttribute('data-route') === route;
       a.classList.toggle('is-active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -44,11 +58,14 @@
     drawn = PD.store.version();
     countdown = false;
     var route = current(), view = PD.views[route];
+    // Quien no es administrador y abre #/cuentas ve el resumen: la dirección se corrige
+    if (route === 'resumen' && /^#\/?cuentas$/.test(location.hash)) history.replaceState(null, '', '#/resumen');
     main.className = 'view' + (enter ? ' view--enter' : ' view--still');
     main.innerHTML = view.render();
     PD.hydrateIcons(main);
     PD.views.fill(enter || !!charts);
     setNav(route);
+    if (enter && view.enter) view.enter();   // por ejemplo, cargar las cuentas
     if (enter) {
       document.title = view.title + ' · Polideportivo UNITEC';
       window.scrollTo(0, 0);
@@ -84,6 +101,7 @@
       el.setAttribute('aria-expanded', open ? 'true' : 'false');
       return;
     }
+    if (!PD.can(name)) return;   // el rol de la cuenta no permite esta acción
     var fn = PD.actions[name];
     if (fn) { e.preventDefault(); fn(el, e); }
   });
@@ -137,6 +155,8 @@
      vivo; además refresca las cuentas regresivas */
   function tick() {
     if (!running || document.hidden) return;
+    if (PD.auth) PD.auth.check();   // ¿cambió el rol de esta cuenta?
+    if (current() === 'cuentas' && PD.views.cuentas.reload) PD.views.cuentas.reload();
     pull().then(function () {
       if (PD.store.openLoans().length) countdown = true;
       show();
@@ -158,23 +178,35 @@
   });
 
   PD.app = {
-    start: function (email, token) {
+    route: current,
+    start: function (token) {
       running = true;
       document.body.classList.remove('is-locked');
-      document.getElementById('account').textContent = email || '';
+      applyAccess();
       if (!location.hash) history.replaceState(null, '', '#/resumen');
       render(true);
       PD.store.watch(token, onLive);
     },
+    /* Un administrador cambió el rol de esta cuenta con el panel abierto */
+    setRole: function (role) {
+      PD.me.role = role;
+      applyAccess();
+      if (!running) return;
+      if (location.hash === '#/cuentas' && !PD.can('cuenta:ver')) location.hash = '#/resumen';
+      else render(false);
+      PD.toast('Tu rol cambió: ' + PD.ACCESS[role].label + '.', { icon: 'shield' });
+    },
     stop: function () {
       running = false;
       PD.store.unwatch();
+      if (PD.views.cuentas) PD.views.cuentas.reset();
       document.body.classList.add('is-locked');
       closeNav();
       PD.modal.close();
       main.innerHTML = '';
       document.getElementById('toasts').innerHTML = '';
       document.getElementById('account').textContent = '';
+      document.body.removeAttribute('data-access');
       document.title = 'Polideportivo UNITEC · Inventario y préstamos';
     }
   };

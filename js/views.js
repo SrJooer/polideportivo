@@ -556,6 +556,12 @@
       .then(function () { PD.refresh(); });
   }
 
+  /* Piezas que reutiliza el panel de cuentas (js/cuentas.js) */
+  PD.kit = {
+    arrow: arrow, pageHead: pageHead, emptyState: emptyState, modalHead: modalHead, setErr: setErr,
+    formError: formError, submitting: submitting, act: act, $: $, $$: $$
+  };
+
   function openLoanModal(pre) {
     pre = pre || {};
     var s = S.get(), stock = S.stock();
